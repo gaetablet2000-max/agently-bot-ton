@@ -1,0 +1,11 @@
+[
+  {"name": "type:feature", "color": "1d76db", "description": "A capability that a user sees"},
+  {"name": "type:experiment", "color": "5319e7", "description": "A spike: a measurement that settles an open question"},
+  {"name": "type:infra", "color": "c5def5", "description": "Tools, checks, tests, deployment, documents"},
+  {"name": "risk:high", "color": "b60205", "description": "Data, security, money, a stored format, or an uncertain outcome: always reviewed, done early"},
+  {"name": "risk:medium", "color": "fbca04", "description": "It has unknowns that are known"},
+  {"name": "risk:low", "color": "0e8a16", "description": "Its way is clear"},
+  {"name": "correctness", "color": "b60205", "description": "Holds a bug: a wrong result, lost data or a red check. It goes first"},
+  {"name": "later", "color": "ededed", "description": "Not now: it waits for a later milestone"},
+  {"name": "needs-owner", "color": "0052cc", "description": "Only the owner can do it: login, credentials, money, hardware"}
+]

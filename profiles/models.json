@@ -1,0 +1,12 @@
+{
+  "claude-code": {
+    "low":  {"deep": "opus/high",  "standard": "sonnet/high", "light": "sonnet/medium", "escalation": "opus/xhigh"},
+    "mid":  {"deep": "opus/xhigh", "standard": "opus/high",   "light": "opus/medium",   "escalation": "fable/high"},
+    "high": {"deep": "opus/xhigh", "standard": "opus/xhigh",  "light": "opus/medium",   "escalation": "fable/xhigh"}
+  },
+  "copilot": {
+    "low":  {"picker": "Copilot Fusion Standard"},
+    "mid":  {"picker": "Copilot Fusion High"},
+    "high": {"picker": "Copilot Fusion Max"}
+  }
+}

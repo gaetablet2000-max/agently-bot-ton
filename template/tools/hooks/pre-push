@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the fast checks of the project (format, lint, types: seconds) before each push [P40].
+# The project writes them in tools/fast; with no tools/fast there is nothing to run.
+# Enable once per clone: git config core.hooksPath tools/hooks
+[ -x tools/fast ] || exit 0
+exec tools/fast
