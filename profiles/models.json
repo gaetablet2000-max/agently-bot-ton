@@ -1,12 +1,12 @@
 {
   "claude-code": {
-    "low":  {"deep": "opus/high",  "standard": "sonnet/high", "light": "sonnet/medium", "escalation": "opus/xhigh"},
-    "mid":  {"deep": "opus/xhigh", "standard": "opus/high",   "light": "opus/medium",   "escalation": "fable/high"},
-    "high": {"deep": "opus/xhigh", "standard": "opus/xhigh",  "light": "opus/medium",   "escalation": "fable/xhigh"}
+    "low":  {"light": "sonnet/medium", "standard": "sonnet/high", "deep": "opus/high",  "escalation": "opus/xhigh"},
+    "mid":  {"light": "opus/medium",   "standard": "opus/high",   "deep": "opus/xhigh", "escalation": "fable/high"},
+    "high": {"light": "opus/medium",   "standard": "opus/xhigh",  "deep": "opus/xhigh", "escalation": "fable/xhigh"}
   },
   "copilot": {
-    "low":  {"picker": "Copilot Fusion Standard"},
-    "mid":  {"picker": "Copilot Fusion High"},
-    "high": {"picker": "Copilot Fusion Max"}
+    "low":  {"light": "Fusion Standard", "standard": "Fusion Standard", "deep": "Fusion Standard", "escalation": "Fusion Standard"},
+    "mid":  {"light": "Fusion Standard", "standard": "Fusion High",     "deep": "Fusion Max",      "escalation": "Fusion Max"},
+    "high": {"light": "Fusion High",     "standard": "Fusion Max",      "deep": "Fusion Max",      "escalation": "Fusion Max"}
   }
 }

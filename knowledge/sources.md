@@ -2,16 +2,32 @@
 
 Each source has an ID. Practices cite these IDs. A source that no practice cites is removed.
 
+**Last research sweep:** 2026-12-30. ([RESEARCH.md](RESEARCH.md) sets this date at each sweep, also
+when the sweep found nothing. The other dates on this page are those of the sources.)
+
 ## Earlier projects
 
 | ID | Source | Date |
 |---|---|---|
 | PRJ | Earlier projects built with coding agents by experienced practitioners: their rules, the reasons that they wrote for each rule, and their measurements (session transcripts, CI runs, pull requests). Not published here. The numbers are rounded as they were reported. | 2026-12-30 |
 
+**What `[PRJ]` cannot tell.** It is several projects under one ID, and the parts cannot be told apart
+any more. Unless a practice says it, nobody knows which project a line comes from, how large its code
+was, which harness and profile it used, or whether two lines come from the same project. So `[PRJ]`
+counts as one source, never as an agreement of many, and a practice that rests on it alone has the
+confidence "low".
+
+**A new project gets its own row**, with an anonymous ID (`PRJ-A`, `PRJ-B`; `PRJ-A-CI` for one set of
+measurements). No name, no transcript and no private data: these columns are enough. A practice that
+cites it moves off `[PRJ]`.
+
+| ID | Period | Sample | Method | Conditions (size of the code, harness, profile) | Limits |
+|---|---|---|---|---|---|
+
 ## Studies
 
-Read in the research sweep of 2026-12-30, from the paper or its official page, unless the row says
-otherwise. Level S. A number that a figure holds and the text does not was not read.
+Read from the paper or its official page, unless the row says otherwise. Level S. A number that a
+figure holds and the text does not was not read.
 
 | ID | Source | Date |
 |---|---|---|

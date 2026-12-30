@@ -2,8 +2,8 @@ Closes #
 
 ## What changes
 
-<!-- What a user or a developer finds changed. For a choice between options: the options that
-     were compared and the data that chose one. -->
+<!-- What a user or a developer finds changed. For a choice that is costly to reverse: the options
+     that were compared and the data that chose one. A default rule that you did not follow, and why. -->
 
 ## Boxes
 

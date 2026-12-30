@@ -1,6 +1,9 @@
 #!/bin/sh
 # Runs the fast checks of the project (format, lint, types: seconds) before each push [P40].
-# The project writes them in tools/fast; with no tools/fast there is nothing to run.
+# The project writes them in tools/fast. Without it the push goes on, and says that nothing ran.
 # Enable once per clone: git config core.hooksPath tools/hooks
-[ -x tools/fast ] || exit 0
+if [ ! -x tools/fast ]; then
+  echo "pre-push: NO CHECK RAN: tools/fast is missing or not executable" >&2
+  exit 0
+fi
 exec tools/fast

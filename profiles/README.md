@@ -1,47 +1,53 @@
 # Profiles
 
-A project chooses its profile when `tools/init.py` makes it. The profile is in the project's
-`agently.json`. What each key does is in the template's `AGENTS.md` § 0 and § 4; this page says how
-to choose.
+A project chooses its profile when `tools/init.py create` makes it, and changes it with
+`tools/init.py configure`. The profile is in the project's `agently.json`. The template's `AGENTS.md`
+says what the agents do with it; this page says how to choose.
 
-## Budget: from the plan that you pay for
+## Budget: how much you can spend
 
-The roles are the same at every budget. The budget sets how many agents work at once, which reviews
-run, and which model each tier uses [P26]. These are start values (level J): change them when your
-usage shows otherwise.
+The budget sets two things: the model of each tier, and the **most** agents that write at once. It
+does not say how many to run: that comes from the independent work, and the depth of a review comes
+from the risk [P26]. These are start values (level J): change them when your usage shows otherwise.
 
-| Budget | Typical plans | How the work runs |
+| Budget | Typical plans | Writers at once, at most |
 |---|---|---|
-| `low` | Claude Pro; GitHub Copilot Free or Pro; other entry plans | One session plays the roles in turn. The independent review runs for high risk only. |
-| `mid` | Claude Max (5x); GitHub Copilot Pro+; team plans | Subagents, 2 that write at once. Review from medium risk. |
-| `high` | Claude Max (20x); enterprise plans; an API budget | Up to 4 writers in separate areas. |
+| `low` | Claude Pro; GitHub Copilot Free, Pro or Pro+; other entry plans | 1 |
+| `mid` | Claude Max (5x); GitHub Copilot Max or Business; team plans | 2 |
+| `high` | Claude Max (20x); GitHub Copilot Enterprise; an API budget | 4 |
 
-On `low`, the rules of [P17–P25] matter most: they save the most tokens.
+A project of a few thousand lines rarely has two areas that are independent: at any budget it runs
+one writer. On `low`, the rules of [P17–P25] matter most: they save the most tokens.
 
 ## Model tiers
 
-A role file names a tier. [models.json](models.json) maps each tier to a model of each harness for
-each budget; `tools/init.py` writes the result into the generated role files and into
-`agently.json`.
+The work names a tier; the budget maps the tier to a model. [models.json](models.json) holds the map
+for each harness. A role file lists its tiers: the first is its ordinary one, and each other one
+becomes the agent `<role>-<tier>`, made from the same role file.
 
-| Tier | Use |
-|---|---|
-| `deep` | The review of `risk:high` changes; the coordinator's plan when the budget allows |
-| `standard` | implementer, reviewer, experimenter, sweeper |
-| `light` | Documents, moves, counts |
-| `escalation` | Only after the standard model failed twice on the same point [P27] |
+| Tier | Work | Agents |
+|---|---|---|
+| `light` | Documents, moves, counts | `implementer-light` |
+| `standard` | Implementation, ordinary review, sweeps | `implementer`, `reviewer`, `sweeper` |
+| `deep` | The review of a `risk:high` change; a spike | `reviewer-deep`, `experimenter` |
+| `escalation` | One more fix round, only when a must-fix is still open after the first [P27] | `implementer-escalation` |
 
 **The coordinator** is the session that you open, so you choose its model (level J): the `deep`
 model to plan a specification or a milestone; at budget `low`, the `standard` one for the rest of
 the work.
 
-**Claude Code.** A value is `model/effort`. The names `opus`, `sonnet` and `fable` are aliases that
-always point to the newest model of that family.
+**Your own models.** Write them into `models` in the project's `agently.json`, then run
+`tools/init.py configure`. An update keeps them. Remove a line to go back to the value of the base.
 
-**GitHub Copilot.** Copilot Fusion chooses the models of each request; you choose an effort level in
-the model picker (Standard, High or Max). Its docs say that the higher levels are not on every plan,
-so check yours. A custom agent cannot choose a Fusion level, so the generated Copilot agents name no
-model and use the one in the picker. To pin a model for one role, add `model:` to its file.
+**Claude Code.** A value is `model/effort`, or a model alone. The names `opus`, `sonnet` and `fable`
+are aliases that always point to the newest model of that family.
+
+**GitHub Copilot.** A value `Fusion …` is a level of Copilot Fusion in the model picker. An agent file
+cannot choose it, so there is one agent for each role, and the coordinator asks the owner to set the
+level of the tier before the work starts. The levels High and Max exist on the plans Max, Business and
+Enterprise only: at `low` every tier is `Fusion Standard`, so **a `risk:high` review is no deeper than
+an ordinary one**. To correct that, write the name of a stronger model as the `deep` value: the
+project then gets a `reviewer-deep` agent that names it.
 
 ## Quality
 

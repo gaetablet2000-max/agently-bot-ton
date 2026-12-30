@@ -7,8 +7,8 @@ harness can run it. Run it once a month, and when a new model, harness or major 
 
 1. **Read** `practices.md` and `sources.md`. Note the practices with level P or J, and those whose
    date of check is older than 3 months.
-2. **Search** for evidence since the last sweep (its date is at the head of the studies in
-   `sources.md`):
+2. **Search** for evidence since the last sweep (the line "Last research sweep" of `sources.md`), and
+   for older work that it missed:
    - papers and preprints on coding agents, multi-agent software development, code review by
      models, context and token efficiency, prompt injection in agents;
    - benchmarks with a stated method (for example SWE-bench and its successors, Terminal-Bench);
@@ -17,15 +17,40 @@ harness can run it. Run it once a month, and when a new model, harness or major 
 3. **Judge** each source:
    - What was measured, on what, by whom? A vendor's claim about its own product is level P, not S.
    - Does it hold for every harness and budget, or for one case?
-   - Does it support, contradict or extend a practice?
+   - Does it support, contradict or extend a practice? Directly, or by a deduction?
 4. **Write** one pull request:
    - each new source as a row of `sources.md` with an ID and a date;
-   - each practice that changes: its rule, evidence, level, scope and date;
+   - each practice that changes: its rule, evidence, level, kind, support, confidence, scope and date;
+   - the line "Last research sweep", also when nothing was found;
    - a new practice only when a rule of the template will cite it;
    - the rules of `template/` that cite a changed practice, in the same pull request;
    - the date of check of each practice that you read again and that still holds.
 5. **Report** in the pull request body: what changed and why, what contradicts the current rules,
    and the questions that no source answered yet.
+
+## The field trial
+
+No number here was measured on this base. A field trial gives them, and comes before any new practice.
+
+- **Projects**: a small utility; an application with an interface and a backend; an existing project
+  with tests, dependencies and old problems.
+- **Compare** comparable issues done in three ways: the harness with no base, the base at `low`, the
+  base at `mid`. Alternate the ways. Write the sample before the start.
+- **Measure**, from the record of the harness and the tracker:
+
+| Measure | What it says |
+|---|---|
+| Tokens for each accepted issue | Efficiency |
+| Time from the start to the merge | Real speed |
+| Defects found after the merge | Quality |
+| Fix rounds for each pull request | What a review gives |
+| Conflicts between branches | Coordination |
+| Questions to the owner | Autonomy |
+| Acceptance checks that pass at the first run | Correctness |
+| Share of the tokens spent on the process | The weight of this base |
+
+- **Write** each project as a `PRJ-` row of `sources.md`, and correct the practices that rest on one
+  project: first P7, P15, P17, P18, P20, P21 and P22. A rule that shows no gain is removed.
 
 ## Rules of the sweep
 

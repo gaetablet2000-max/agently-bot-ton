@@ -1,0 +1,183 @@
+"""update and configure: what the project changed stays, and nothing diverges in silence."""
+from support import ProjectTest
+
+ROLE = "docs/agents/roles/reviewer.md"
+AGENTS = (".claude/agents/reviewer.md", ".claude/agents/reviewer-deep.md", ".github/agents/reviewer.agent.md")
+
+
+class MidProject(ProjectTest):
+    def setUp(self):
+        super().setUp()
+        self.init("create", "--harness", "claude-code,copilot", "--budget", "mid", "--owner-language", "Italian")
+
+
+class Update(MidProject):
+    def test_update_twice_changes_nothing(self):
+        before = self.tree()
+        self.init("update")
+        self.init("update")
+        self.assertEqual(self.tree(), before)
+
+    def test_update_preserves_owned_files(self):
+        base = self.other_base()
+        for rel in ("docs/STATE.md", "docs/DECISIONS.md", "docs/agents/PROJECT.md"):
+            self.append("template/" + rel, "\nNewer.\n", base)
+        self.append("docs/STATE.md", "\nMine.\n")
+        (self.project / "docs/DECISIONS.md").unlink()
+        project = self.read("docs/agents/PROJECT.md")
+        self.init("update", base=base)
+        self.assertTrue(self.read("docs/STATE.md").endswith("\nMine.\n"))
+        self.assertFalse((self.project / "docs/DECISIONS.md").exists())
+        self.assertEqual(self.read("docs/agents/PROJECT.md"), project)
+
+    def test_update_takes_the_newer_rules(self):
+        base = self.other_base()
+        self.append("template/AGENTS.md", "\nNewer.\n", base)
+        self.init("update", base=base)
+        self.assertIn("\nNewer.\n", self.read("AGENTS.md"))
+
+    def test_update_writes_back_a_missing_rule(self):
+        (self.project / "docs/agents/WORKER.md").unlink()
+        self.init("update")
+        self.assertTrue((self.project / "docs/agents/WORKER.md").is_file())
+
+    def test_changed_rule_stays_while_the_base_stands_still(self):
+        self.append("AGENTS.md", "\nMine.\n")
+        self.assertIn("AGENTS.md (changed in the project)", self.init("update"))
+        self.assertIn("\nMine.\n", self.read("AGENTS.md"))
+
+    def conflict(self):
+        base = self.other_base()
+        self.append("template/AGENTS.md", "\nNewer.\n", base)
+        self.append("AGENTS.md", "\nMine.\n")
+        for _ in range(2):  # it asks until there is a decision
+            self.assertIn("the project and the base both changed it", self.init("update", base=base, code=1))
+            self.assertIn("\nMine.\n", self.read("AGENTS.md"))
+        return base
+
+    def test_conflict_take(self):
+        base = self.conflict()
+        self.init("update", "--take", "AGENTS.md", base=base)
+        self.assertIn("\nNewer.\n", self.read("AGENTS.md"))
+        self.assertNotIn("\nMine.\n", self.read("AGENTS.md"))
+
+    def test_conflict_keep(self):
+        base = self.conflict()
+        self.init("update", "--keep", "AGENTS.md", base=base)
+        self.init("update", base=base)
+        self.assertIn("\nMine.\n", self.read("AGENTS.md"))
+
+    def test_take_of_an_unknown_file_is_an_error(self):
+        for rel in ("no/such/file", "docs/STATE.md"):
+            self.assertIn("not a file that this command manages", self.init("update", "--take", rel, code=1))
+
+    def test_update_refuses_a_change_of_profile(self):
+        before = self.tree()
+        self.assertIn("unrecognized arguments: --budget high", self.init("update", "--budget", "high", code=2))
+        self.assertEqual(self.tree(), before)
+
+    def test_update_preserves_custom_models(self):
+        p = self.profile()
+        p["models"]["claude-code"]["standard"] = "claude-opus-5-6[1m]/low"
+        self.edit_profile(**p)
+        self.assertIn("claude-code.standard: claude-opus-5-6[1m]/low", self.init("update"))
+        self.assertEqual(self.profile()["models"]["claude-code"]["standard"], "claude-opus-5-6[1m]/low")
+        self.assertIn("model: claude-opus-5-6[1m]\neffort: low\n", self.read(AGENTS[0]))
+        self.init("doctor")
+
+    def test_new_models_of_the_base_arrive_beside_custom_ones(self):
+        base = self.other_base()
+        path = base / "profiles/models.json"
+        path.write_text(path.read_text().replace('"opus/high",   "deep": "opus/xhigh"', '"opus/max", "deep": "fable/max"'))
+        p = self.profile()
+        p["models"]["claude-code"]["standard"] = "haiku"
+        self.edit_profile(**p)
+        self.init("update", base=base)
+        models = self.profile()["models"]["claude-code"]
+        self.assertEqual((models["standard"], models["deep"]), ("haiku", "fable/max"))
+
+    def test_obsolete_files(self):
+        base = self.other_base()
+        for rel in ("sweeper", "experimenter"):
+            (base / "template/docs/agents/roles" / (rel + ".md")).unlink()
+        self.append("docs/agents/roles/sweeper.md", "\nMine.\n")
+        self.assertIn("update --prune removes it", self.init("update", base=base))
+        self.assertTrue((self.project / "docs/agents/roles/experimenter.md").is_file())
+        self.init("update", "--prune", base=base)
+        self.assertFalse((self.project / "docs/agents/roles/experimenter.md").exists())
+        self.assertIn("\nMine.\n", self.read("docs/agents/roles/sweeper.md"))
+        self.init("update", "--prune", base=base)
+        self.assertFalse((self.project / ".claude/agents/experimenter.md").exists())
+        self.assertTrue((self.project / ".claude/agents/sweeper.md").is_file())
+
+    def test_dry_run_reports_manifest_changes(self):
+        before = self.tree()
+        out = self.init("configure", "--budget", "high", "--owner-language", "French", "--dry-run")
+        self.assertIn("agently.json: changes", out)
+        self.assertIn("budget: mid -> high", out)
+        self.assertIn("owner_language: Italian -> French", out)
+        self.assertEqual(self.tree(), before)
+
+
+class Configure(MidProject):
+    def test_role_change_reaches_every_agent(self):
+        self.append(ROLE, "\nLocal rule.\n")
+        self.init("doctor", code=1)
+        self.init("configure")
+        for rel in AGENTS:
+            self.assertIn("\nLocal rule.\n", self.read(rel))
+        self.init("doctor")
+        self.init("update")
+        for rel in (ROLE, *AGENTS):
+            self.assertIn("\nLocal rule.\n", self.read(rel))
+
+    def test_a_role_of_the_project_becomes_an_agent(self):
+        (self.project / "docs/agents/roles/translator.md").write_text(
+            "---\nname: translator\ndescription: Translates: all of it.\ntiers: [light]\ntools: [read, edit]\n---\n\nTranslate.\n")
+        self.init("configure")
+        self.assertIn('description: "Translates: all of it."', self.read(".claude/agents/translator.md"))
+        self.assertTrue((self.project / ".github/agents/translator.agent.md").is_file())
+
+    def test_agent_edited_by_hand_is_reported_and_kept(self):
+        self.append(AGENTS[0], "\nBy hand.\n")
+        for command in ("update", "configure"):
+            self.assertIn("move the change to " + ROLE, self.init(command, code=1))
+            self.assertIn("\nBy hand.\n", self.read(AGENTS[0]))
+        self.assertIn("an agent is always made from its role", self.init("update", "--keep", AGENTS[0], code=1))
+        self.init("configure", "--take", AGENTS[0])
+        self.assertNotIn("\nBy hand.\n", self.read(AGENTS[0]))
+        self.init("doctor")
+
+    def test_configure_changes_only_what_was_asked(self):
+        self.append("AGENTS.md", "\nMine.\n")
+        before = self.profile()
+        self.init("configure", "--budget", "high")
+        after = self.profile()
+        self.assertEqual(after["budget"], "high")
+        for key in ("harness", "quality", "owner_language"):
+            self.assertEqual(after[key], before[key])
+        self.assertIn("\nMine.\n", self.read("AGENTS.md"))
+        self.init("doctor")
+
+    def test_configure_leaves_the_rules_to_update(self):
+        base = self.other_base()
+        self.append("template/AGENTS.md", "\nNewer.\n", base)
+        self.init("configure", "--quality", "finish-each", base=base)
+        self.assertNotIn("\nNewer.\n", self.read("AGENTS.md"))
+
+    def test_harness_that_leaves_and_comes_back(self):
+        self.init("configure", "--harness", "claude-code")
+        self.assertIn(AGENTS[2], self.profile()["managed"])  # still there, still managed
+        self.assertIn("no longer used", self.init("doctor"))
+        self.init("update", "--prune")
+        self.assertFalse((self.project / AGENTS[2]).exists())
+        self.assertNotIn(AGENTS[2], self.profile()["managed"])
+        self.init("configure", "--harness", "claude-code,copilot")
+        self.assertTrue((self.project / AGENTS[2]).is_file())
+        self.init("doctor")
+
+    def test_broken_role_stops_before_writing(self):
+        (self.project / ROLE).write_text("no front matter\n")
+        before = self.tree()
+        self.assertIn("no front matter", self.init("configure", "--budget", "high", code=1))
+        self.assertEqual(self.tree(), before)

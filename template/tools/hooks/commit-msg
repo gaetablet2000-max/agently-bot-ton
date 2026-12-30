@@ -1,7 +1,21 @@
 #!/bin/sh
-# Removes the lines that credit an AI or a tool from a commit message (AGENTS.md § 5).
-# The lines of a person stay. Enable once per clone: git config core.hooksPath tools/hooks
-tools='claude|anthropic|copilot|openai|codex|chatgpt|gemini|cursor'
-pattern="^[[:space:]]*co-authored-by:.*($tools)|generated (with|by) .{0,4}($tools)"
-kept=$(grep -viE "$pattern" "$1" || true)
-printf '%s\n' "$kept" >"$1"
+# Removes the lines that credit an AI tool from a commit message [P35]: only a co-author with the
+# known address of a tool, and a whole line "Generated with <tool>". The first line always stays.
+# Any other line that looks like a credit stays too, with a warning: it can be a person.
+# Enable once per clone: git config core.hooksPath tools/hooks
+kept=$(LC_ALL=C awk '
+  BEGIN {
+    tool = "(claude( code)?|(github )?copilot( cli)?|(openai )?codex( cli)?|chatgpt|gemini( cli)?|cursor( agent)?|aider|devin)"
+    bot = "(claude|copilot-swe-agent|gemini-code-assist|cursor|devin-ai-integration|chatgpt-codex-connector)\\[bot\\]"
+    github = "([0-9]+\\+)?(copilot|gemini-cli|" bot ")@users\\.noreply\\.github\\.com"
+    address = "<(noreply@anthropic\\.com|noreply@openai\\.com|codex@openai\\.com|cursoragent@cursor\\.com|(noreply|aider)@aider\\.chat|" github ")>"
+    author = "^[ \t]*co-authored-by:.*" address "[ \t\r]*$"
+    made = "^[^a-z]*generated (with|by) \\[?" tool "\\]?(\\([^)]*\\))?[^a-z]*$"
+  }
+  { line = tolower($0) }
+  NR > 1 && (line ~ author || line ~ made) { next }
+  NR > 1 && line ~ ("^[ \t]*co-authored-by:.*(^|[^a-z])" tool "([^a-z]|$)") {
+    print "commit-msg: kept, remove it if it is not a person: " $0 | "cat 1>&2"
+  }
+  { print }
+' "$1") && printf '%s\n' "$kept" >"$1"
