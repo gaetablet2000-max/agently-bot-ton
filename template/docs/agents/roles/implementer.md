@@ -33,3 +33,7 @@ the decisions that they cite in `docs/DECISIONS.md`.
 
 **A fix round.** You get the pull request and the findings. Fix each must-fix and each should-fix in
 your area, with the failing input of the finding as a test. Add nothing else. Push once.
+
+**An escalation round** follows a fix that did not hold [P14]. Before another fix, reproduce the failure
+and write in the pull request which assumption was wrong. When that disproves the first approach, take a
+different one.

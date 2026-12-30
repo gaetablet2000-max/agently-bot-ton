@@ -5,7 +5,8 @@
   update     take the newer rules of the base; keep what the project changed
   configure  change the profile, and make the agents again from the roles and the profile
   labels     create the labels of the project's .github/labels.json with gh; changes no local file
-  doctor     say what is incoherent (exit 1) and what is not set up yet; changes nothing
+  doctor     say what is incoherent (exit 1), and what the project cannot do yet of the work that the
+             rules ask for (exit 1 with --strict); changes nothing
 
 The files of a project:
 - its own: docs/STATE.md, docs/DECISIONS.md, docs/agents/PROJECT.md. Written once, never updated;
@@ -16,7 +17,8 @@ The files of a project:
 
 create, update and configure make a full plan first, then write all of it or nothing. --dry-run
 prints the plan. A file that the project and the base both changed needs a decision: --take PATH
-takes the version of the base, --keep PATH keeps the one of the project. Exit 1 while one is open.
+takes the version of the base, --keep PATH keeps the one of the project. While one is open, nothing is
+written and the exit is 1. Windows line ends are no change.
 Only the standard library: Python 3.9 or newer.
 """
 import argparse
@@ -36,10 +38,13 @@ BASE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = BASE / "template"
 ADAPTERS = BASE / "adapters"
 ROLES = "docs/agents/roles/"
+HOOKS = "tools/hooks/"
 CONFIG = "agently.json"
+SCHEMA = 2  # the form of agently.json; a project with no number has form 1 (see migrate)
+STATE = "docs/STATE.md"
 PROJECT = "docs/agents/PROJECT.md"
 PROJECT_CAP = 600  # words of a filled PROJECT.md: every agent reads it at each start
-OWNED = {"docs/STATE.md", "docs/DECISIONS.md", PROJECT}
+OWNED = (STATE, "docs/DECISIONS.md", PROJECT)
 HARNESSES = ("claude-code", "copilot")
 BUDGETS = ("low", "mid", "high")
 QUALITIES = ("finish-each", "build-then-harden")
@@ -50,8 +55,13 @@ TIER_USE = {"light": "On the light tier: for documents, moves and counts.",
             "escalation": "On the escalation tier: only when a must-fix is still open after its fix round."}
 CLAUDE_TOOLS = {"read": ["Read"], "search": ["Grep", "Glob"], "edit": ["Edit", "Write"],
                 "execute": ["Bash"], "web": ["WebSearch", "WebFetch"], "agent": ["Agent"]}
+PICKER = "Fusion "  # a level of the model picker of Copilot, which an agent file cannot choose
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FRONT = re.compile(r"\A---\n(.*?)\n---\n(.*)\Z", re.S)
+# What an older base wrote into a file of the project, where no update goes, and what is wrong with it.
+OLD_TEXT = ((STATE, "spikes (`planner`)", "there is no role `planner`: the coordinator plans"),
+            (PROJECT, "`gh issue view N --comments`", "an agent gets the comments alone, without the issue: put `gh issue view N && ` before it"),
+            (PROJECT, "--match-head-commit HEAD", "HEAD is not a commit: write <reviewed-sha>"))
 Step = collections.namedtuple("Step", "action data note derived")
 
 
@@ -60,11 +70,16 @@ def fail(text):
 
 
 def sha(data):
-    return hashlib.sha256(data).hexdigest()
+    """The hash of a file, the same with Unix and with Windows line ends."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def read(path):
     return path.read_bytes() if path.is_file() else None
+
+
+def read_text(path):
+    return (read(path) or b"").decode("utf-8").replace("\r\n", "\n")
 
 
 def git(folder, *args):
@@ -78,7 +93,7 @@ def git(folder, *args):
 
 def parse_role(name, text):
     """The front matter (name, description, tiers, tools) and the body of a neutral role file."""
-    m = FRONT.match(text)
+    m = FRONT.match(text.replace("\r\n", "\n"))
     if not m:
         fail("%s: no front matter" % name)
     meta = {}
@@ -86,6 +101,8 @@ def parse_role(name, text):
         key, _, value = line.partition(":")
         value = value.strip()
         meta[key.strip()] = [t.strip() for t in value[1:-1].split(",")] if value.startswith("[") else value
+    if "tiers" not in meta and isinstance(meta.get("tier"), str):
+        meta["tiers"] = [meta["tier"]]  # the role files of form 1 had one tier
     good = all(isinstance(meta.get(k), str) and meta[k] for k in ("name", "description"))
     for key, allowed in (("tiers", TIERS), ("tools", CLAUDE_TOOLS)):
         good = good and isinstance(meta.get(key), list) and set(meta[key]) <= set(allowed)
@@ -114,7 +131,7 @@ def render_agents(harness, source, meta, body, models):
             lines += ["isolation: worktree"] if "edit" in meta["tools"] else []
         else:
             path = ".github/agents/%s.agent.md"
-            level = value.startswith("Fusion ")  # a level of the model picker, which an agent file cannot choose
+            level = value.startswith(PICKER)
             if level and i:
                 continue
             lines += ["tools: " + json.dumps(meta["tools"])] + ([] if level else ["model: " + value])
@@ -150,6 +167,9 @@ def validate(profile):
         if not good:
             fail("%s: %s" % (CONFIG, text))
     check(isinstance(profile, dict), "is not an object")
+    form = profile.setdefault("schema_version", 1)
+    check(type(form) is int and form > 0, "schema_version is not a number")
+    check(form <= SCHEMA, "a newer base made it (schema_version %s, this base knows %d): use a newer copy of the base" % (form, SCHEMA))
     harness = profile.get("harness")
     check(isinstance(harness, list) and all(h in HARNESSES for h in harness) and len(set(harness)) == len(harness),
           "harness takes a list of %s, or an empty one" % ", ".join(HARNESSES))
@@ -175,8 +195,19 @@ def load(target):
     except ValueError as e:
         fail("%s: %s" % (CONFIG, e))
     validate(profile)
-    profile["base"].setdefault("models", base_models(profile["harness"], profile["budget"]))
     return profile
+
+
+def migrate(profile):
+    """The profile in the form of this base. A change of the form adds its step here."""
+    profile = copy.deepcopy(profile)
+    if profile["schema_version"] < 2:
+        # Form 1 did not record the project's own files. It wrote each of them once, so one that is
+        # not there now was deleted: do not write it again.
+        profile["managed"].update(dict.fromkeys(OWNED, "project"))
+        profile["base"].setdefault("models", base_models(profile["harness"], profile["budget"]))
+    profile["schema_version"] = SCHEMA
+    return {"schema_version": SCHEMA, **profile}  # first in the file
 
 
 def with_models(profile):
@@ -198,7 +229,7 @@ def choose(rel, new, now, recorded, take, keep):
     """What happens to one rule or agent: the action."""
     if now is None:
         return "create"
-    if now == new:
+    if now == new or sha(now) == sha(new) and not rel.startswith(HOOKS):  # sh runs no hook with Windows line ends
         return "same"
     if rel in take or sha(now) == recorded:
         return "update"
@@ -227,7 +258,20 @@ def make_plan(target, profile, refresh, take=(), keep=(), prune=False):
                         "decide": "%s: compare it with %s" % ("the project and the base both changed it" if recorded else "it was here before the base", src)}.get(action, "")
             steps[rel] = Step(action, data, note, False)
 
+    def retire(paths):
+        """The managed files that the base or the profile no longer gives."""
+        for rel in paths:
+            now = read(target / rel)
+            if rel in steps or rel in OWNED or now is None:
+                continue
+            if sha(now) != managed[rel]:
+                steps[rel] = Step("forget" if prune else "obsolete", None, "the base no longer has it; changed in the project, so it stays", False)
+            else:
+                steps[rel] = Step("remove" if prune else "obsolete", None, "" if prune else "no longer used: update --prune removes it", False)
+
+    retire([rel for rel in managed if rel.startswith(ROLES)])  # first: a role that goes takes its agents along
     roles = {ROLES + p.name: p.read_bytes() for p in sorted((target / ROLES).glob("*.md"))}
+    roles = {rel: data for rel, data in roles.items() if rel not in steps or steps[rel].action != "remove"}
     roles.update({rel: s.data for rel, s in steps.items() if rel.startswith(ROLES) and s.action in ("create", "update")})
     for source, data in sorted(roles.items()):
         meta, body = parse_role(source, data.decode("utf-8"))
@@ -244,14 +288,7 @@ def make_plan(target, profile, refresh, take=(), keep=(), prune=False):
                 note = "edited by hand: move the change to %s" % source if rel in managed else "it was here before the base"
                 steps[rel] = Step(action, new, note if action == "decide" else "", True)
 
-    for rel, recorded in managed.items():
-        now = read(target / rel)
-        if rel in steps or rel in OWNED or now is None:
-            continue
-        if sha(now) != recorded:
-            steps[rel] = Step("forget" if prune else "obsolete", None, "the base no longer has it; changed in the project, so it stays", False)
-        else:
-            steps[rel] = Step("remove" if prune else "obsolete", None, "" if prune else "no longer used: update --prune removes it", False)
+    retire(managed)
     for rel in (*take, *keep):
         if rel not in steps or steps[rel].data is None or rel in OWNED or steps[rel].action == "skip":
             fail("--take/--keep %s: not a file that this command manages in this project" % rel)
@@ -369,11 +406,13 @@ def change(a, target):
     if a.command == "create":
         if (target / CONFIG).exists():
             fail("%s is already a project of the base: use update, or configure to change its profile" % target)
-        old = {"harness": [], "budget": "none", "quality": "none", "owner_language": "none", "models": {}, "base": {}, "managed": {}}
+        old = {"schema_version": SCHEMA, "harness": [], "budget": "none", "quality": "none", "owner_language": "none", "models": {}, "base": {}, "managed": {}}
         profile = {**copy.deepcopy(old), "harness": ["claude-code"], "budget": "low", "quality": "build-then-harden", "owner_language": "English"}
     else:
         old = load(target)
-        profile = copy.deepcopy(old)
+        if old["schema_version"] < SCHEMA and a.command != "update":
+            fail("%s: an older base made it: run update first" % CONFIG)
+        profile = migrate(old)
     for key in ("harness", "budget", "quality", "owner_language"):
         if getattr(a, key, None) is not None:
             profile[key] = getattr(a, key)
@@ -382,11 +421,14 @@ def change(a, target):
     refresh = a.command != "configure"
     if refresh:
         profile["base"] = {**version(), "models": profile["base"]["models"]}
-    steps = make_plan(target, profile, refresh, a.take, getattr(a, "keep", ()), getattr(a, "prune", False))
+    steps = make_plan(target, profile, refresh, a.take, a.keep, getattr(a, "prune", False))
     profile["managed"] = record(steps, profile["managed"])
 
     print("%s %s (agently-bot-ton %s)%s" % (a.command, target, profile["base"].get("version"), ": dry run, nothing is written" if a.dry_run else ""))
     report(steps, old, profile)
+    if any(s.action == "decide" for s in steps.values()):
+        print("\nNothing was written. Decide on each path, then run the same command with every --take and --keep.")
+        return 1
     changes = {rel: s.data for rel, s in steps.items() if s.action in ("create", "update", "remove")}
     text = (json.dumps(profile, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     if text != read(target / CONFIG):
@@ -406,7 +448,7 @@ def change(a, target):
                   "     %s with you. Then run doctor: it says what is still missing." % (__file__, target, PROJECT))
             if "copilot" in profile["harness"]:
                 print("  5. Copilot: choose %s in the model picker." % profile["models"]["copilot"]["standard"])
-    return 1 if any(s.action == "decide" for s in steps.values()) else 0
+    return 0
 
 
 def labels(a, target):
@@ -440,39 +482,91 @@ def labels(a, target):
     return 1 if "FAILED" in done else 0
 
 
-def project_gaps(target):
-    """What docs/agents/PROJECT.md and the clone do not have yet."""
-    gaps = []
-    text = (read(target / PROJECT) or b"").decode("utf-8")
-    if len(text.split()) > PROJECT_CAP:
-        gaps.append("%s has %d words, over about %d: every agent reads it at each start" % (PROJECT, len(text.split()), PROJECT_CAP))
-    commands = re.search(r"^## Commands\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-    for line in commands.group(1).splitlines() if commands else []:
-        cells = [c.strip() for c in line.strip().strip("|").split("|", 1)]
-        if len(cells) < 2 or cells[0] in ("Task", "") or set(cells[0]) <= set("-: "):
-            continue
-        if not cells[1] or cells[1].startswith("<"):
-            gaps.append("%s: no command for \"%s\"" % (PROJECT, cells[0]))
-        for command in re.findall(r"`([^`]+)`", cells[1]):
-            try:
-                words = [w for w in shlex.split(command) if not re.match(r"\w+=", w)]
-            except ValueError:
-                words = []
-            word = words[0] if words else ""
-            if word and word not in ("cd", ".", "source", "test", "[", "tools/fast") and not ((target / word).is_file() if "/" in word else shutil.which(word)):
-                gaps.append("%s: `%s`: there is no %s" % (PROJECT, command, word))
-    if re.search(r"^<(?!!--)|\| <", text.replace(commands.group(0), "") if commands else text, re.M):
-        gaps.append("%s: parts between < and > are not filled in" % PROJECT)
+def command_table(text):
+    """{task: its cell} of the table "Commands" of a PROJECT.md."""
+    section = re.search(r"^## Commands\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    rows = [[c.strip() for c in line.strip().strip("|").split("|", 1)] for line in section[1].splitlines()] if section else []
+    return {r[0]: r[1] for r in rows if len(r) == 2 and r[0] not in ("Task", "") and not set(r[0]) <= set("-: ")}
+
+
+def command_fault(target, cell):
+    """What is wrong with the cell of a command, or None. `none`: the project has no such step."""
+    if cell.strip("`") == "none":
+        return None
+    if not cell or cell.startswith("<"):
+        return "no command"
+    faults = []
+    for command in re.findall(r"`([^`]+)`", cell):
+        try:
+            words = [w for w in shlex.split(command) if not re.match(r"\w+=", w)]
+        except ValueError:
+            words = []
+        word = words[0] if words else ""
+        if word and word not in ("cd", ".", "source", "test", "[", "tools/fast") and not ((target / word).is_file() if "/" in word else shutil.which(word)):
+            faults.append("`%s`: there is no %s" % (command, word))
+    return "; ".join(faults) or None
+
+
+def workflow(target, profile):
+    """What the rules ask a project to be able to do: [(what, state, how)]. MISSING: it cannot. MANUAL: a
+    person or the coordinator does a step. NONE: the project says that it has none. OFF: in this clone."""
+    review, rows = "risk:high review", []
+    if not (target / ROLES / "reviewer.md").is_file():
+        rows.append((review, "MISSING", "there is no role reviewer"))
+    for path in sorted((TEMPLATE / ROLES).glob("*.md")):
+        rel = ROLES + path.name
+        if (target / rel).is_file():
+            mine = parse_role(rel, read_text(target / rel))[0]["tiers"]
+            lost = [tier for tier in parse_role(rel, read_text(path))[0]["tiers"] if tier not in mine]
+            rows += [(review if (path.stem, tier) == ("reviewer", "deep") else "%s, tier %s" % (path.stem, tier), "MISSING",
+                      "write tiers: [%s] in %s, then run configure" % (", ".join(mine + lost), rel)) for tier in lost]
+    if review not in [what for what, _, _ in rows]:
+        for harness, models in profile["models"].items():
+            picker = models["deep"].startswith(PICKER)
+            how = ["choose %s in the model picker first" % models["deep"]] if picker else []
+            how += ["the model of an ordinary review: only the procedure is deeper"] if models["deep"] == models["standard"] else []
+            rows.append(("%s, %s" % (review, harness), "MANUAL" if picker else "OK", "; ".join(how)))
+        if not profile["models"]:
+            rows.append((review, "MANUAL", "no adapter: choose the model by hand"))
     fast = target / "tools/fast"
-    if not (fast.is_file() and os.access(fast, os.X_OK)):
-        gaps.append("tools/fast is missing or not executable: no check runs before a push")
-    if git(target, "config", "core.hooksPath").rstrip("/") != "tools/hooks":
-        gaps.append("the hooks are off in this clone: git config core.hooksPath tools/hooks")
+    ready = fast.is_file() and os.access(fast, os.X_OK)
+    rows.append(("fast checks", "OK" if ready else "MISSING", "" if ready else "tools/fast is missing or not executable: no check runs before a push"))
+    table = command_table(read_text(target / PROJECT))
+    for what, key, none in (("full suite", "The full suite", "each worker runs every test"), ("acceptance checks", "The acceptance checks", "a person checks each exit criterion")):
+        cell = next((c for task, c in table.items() if task.startswith(key)), "")
+        fault = command_fault(target, cell)
+        state, how = ("MISSING", "%s: %s" % (PROJECT, fault)) if fault else ("NONE", none) if cell.strip("`") == "none" else ("OK", "")
+        rows.append((what, state, how))
+    on = git(target, "config", "core.hooksPath").rstrip("/") == HOOKS.rstrip("/")
+    rows.append(("git hooks", "OK" if on else "OFF", "" if on else "in this clone: git config core.hooksPath tools/hooks"))
+    return rows
+
+
+def project_gaps(target):
+    """What the project's own files do not have yet: empty parts, and the form of an older base."""
+    gaps, text, table = [], read_text(target / PROJECT), command_table(read_text(target / PROJECT))
+    for task, cell in table.items():
+        fault = command_fault(target, cell)
+        if fault and not task.startswith(("The full suite", "The acceptance checks")):
+            gaps.append("%s: %s: %s" % (PROJECT, task, fault))
+    keys = [re.split(r"[(,:]", task)[0].strip() for task in command_table(read_text(TEMPLATE / PROJECT))]
+    lost = [key for key in keys if not any(task.startswith(key) for task in table)]
+    if lost:
+        gaps.append("%s: no row in \"Commands\" for: %s. Copy them from %s" % (PROJECT, "; ".join(lost), TEMPLATE / PROJECT))
+    if re.search(r"^<(?!!--)|\| <", re.sub(r"^## Commands\n.*?(?=^## |\Z)", "", text, flags=re.S | re.M), re.M):
+        gaps.append("%s: parts between < and > are not filled in" % PROJECT)
+    heads = [re.findall(r"^\|.*\|$(?=\n\|[-:| ]+\|$)", re.sub(r" *\| *", "|", read_text(root / STATE)), re.M) for root in (TEMPLATE, target)]
+    gaps += ["%s: no table %s: the rules keep the work in flight there. Compare the file with %s" % (STATE, head, TEMPLATE / STATE)
+             for head in heads[0] if head not in heads[1] and (target / STATE).is_file()]
+    gaps += ["%s: %s: %s" % (rel, old, why) for rel, old, why in OLD_TEXT if old in read_text(target / rel)]
     return gaps
 
 
 def doctor(a, target):
     profile = load(target)
+    if profile["schema_version"] < SCHEMA:
+        print("INCOHERENT: 1\n  %s: an older base made it: run update, then doctor again" % CONFIG)
+        return 1
     problems, notes = [], []
     if with_models(profile)["models"] != profile["models"]:
         problems.append("%s: the models are not those of budget %s in this base: run configure" % (CONFIG, profile["budget"]))
@@ -488,20 +582,27 @@ def doctor(a, target):
         if s.derived or s.action in ("same", "keep", "obsolete"):
             continue
         if read(target / rel) is None:
-            problems.append("%s is missing%s" % (rel, "" if rel in OWNED else ": run update"))
+            problems.append("%s is missing: %s" % (rel, "write it, or copy it from %s" % (TEMPLATE / rel) if rel in OWNED else "run update"))
         elif s.action == "decide":
             problems.append("%s: %s, then run update with --take or --keep" % (rel, s.note))
         elif s.action == "update":
             notes.append("%s: the base has a newer version: run update" % rel)
-    for hook in (target / "tools/hooks").glob("*"):
+    for hook in (target / HOOKS).glob("*"):
         if not os.access(hook, os.X_OK):
-            problems.append("tools/hooks/%s is not executable, so git skips it" % hook.name)
-    for title, lines in (("INCOHERENT", problems), ("not set up yet", project_gaps(target)), ("notes", notes)):
+            problems.append("%s%s is not executable, so git skips it" % (HOOKS, hook.name))
+    words = len(read_text(target / PROJECT).split())
+    if words > PROJECT_CAP:
+        notes.append("%s has %d words, over about %d: every agent reads it at each start" % (PROJECT, words, PROJECT_CAP))
+    rows, gaps = workflow(target, profile), project_gaps(target)
+    width = max(len(what) for what, _, _ in rows)
+    table = [("%-*s  %-7s  %s" % (width, *row)).rstrip() for row in rows]
+    for title, lines in (("INCOHERENT", problems), ("workflow", table), ("not set up yet", gaps), ("notes", notes)):
         if lines:
             print("%s: %d\n  %s" % (title, len(lines), "\n  ".join(lines)))
+    open_ = sum(state == "MISSING" for _, state, _ in rows) + len(gaps)
     if not problems:
-        print("coherent: the agents match the roles and the profile")
-    return 1 if problems else 0
+        print("coherent: the agents match the roles and the profile" + ("; NOT READY for work: %d missing or not set up" % open_ if open_ else ""))
+    return 1 if problems or a.strict and open_ else 0
 
 
 def harness_list(text):
@@ -526,13 +627,14 @@ def main():
             p.add_argument("--owner-language")
         if name in ("create", "update", "configure"):
             p.add_argument("--take", action="append", default=[], metavar="PATH", help="replace this file by the version of the base")
-        if name in ("create", "update"):
             p.add_argument("--keep", action="append", default=[], metavar="PATH", help="keep the version of the project")
         if name == "update":
             p.add_argument("--prune", action="store_true", help="remove the obsolete files that the project did not change")
         if name == "labels":
             p.add_argument("--overwrite", action="store_true", help="also update the labels that exist with other values")
-        if name != "doctor":
+        if name == "doctor":
+            p.add_argument("--strict", action="store_true", help="exit 1 also when something is MISSING or not set up yet")
+        else:
             p.add_argument("--dry-run", action="store_true", help="print what would change; write nothing")
     a = ap.parse_args()
     target = pathlib.Path(a.target).resolve()

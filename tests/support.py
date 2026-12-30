@@ -27,9 +27,14 @@ class ProjectTest(unittest.TestCase):
         return p.stdout + p.stderr
 
     def other_base(self):
-        """A copy of the base with no git, as from a ZIP, that a test can change."""
+        """A copy of the base with no git, as from a ZIP, that a test can change. Only named folders: the
+        temporary folder can be inside the base, and a copy of all of it would copy itself."""
         base = self.tmp / "base"
-        shutil.copytree(BASE, base, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        for name in ("template", "adapters", "profiles", "knowledge", "tools"):
+            shutil.copytree(BASE / name, base / name, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+        (base / "tests").mkdir()  # README.md links to it
+        for path in BASE.glob("*.md"):
+            shutil.copy2(path, base)
         return base
 
     def read(self, rel):

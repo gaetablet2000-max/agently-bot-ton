@@ -46,11 +46,13 @@ class Create(ProjectTest):
         (self.project / "AGENTS.md").write_text("mine\n")
         out = self.init("create", code=1)
         self.assertIn("NEEDS A DECISION", out)
-        self.assertEqual(self.read("AGENTS.md"), "mine\n")
-        self.init("doctor", code=1)
-        self.init("update", "--keep", "AGENTS.md")
+        self.assertIn("Nothing was written", out)
+        self.assertEqual(self.tree(), {"AGENTS.md": b"mine\n"})
+        self.init("create", "--keep", "AGENTS.md")
         self.assertEqual(self.read("AGENTS.md"), "mine\n")
         self.init("doctor")
+        self.init("update")
+        self.assertEqual(self.read("AGENTS.md"), "mine\n")
 
     def test_hooks_are_executable(self):
         self.init("create")
@@ -125,6 +127,7 @@ class Errors(ProjectTest):
         self.init("create")
         good = self.profile()
         for values, reason in (({"budget": "huge"}, "budget is one of"), ({"harness": ["emacs"]}, "harness takes"), ({"owner_language": ""}, "owner_language"),
+                               ({"schema_version": "2"}, "schema_version is not"), ({"schema_version": init.SCHEMA + 1}, "a newer base made it"),
                                ({"managed": {"../../x": "0"}}, "outside the project"), ({"models": {"claude-code": {"deep": 3}}}, "models.claude-code")):
             self.edit_profile(**{**good, **values})
             before = self.tree()
@@ -202,11 +205,43 @@ class Doctor(ProjectTest):
 
     def test_missing_checks_are_said(self):
         out = self.init("doctor")
-        for gap in ("The full suite", "tools/fast is missing", "the hooks are off", "not filled in"):
-            self.assertIn(gap, out)
+        for line in (r"risk:high review, claude-code +OK\n", r"fast checks +MISSING +tools/fast is missing", r"full suite +MISSING", r"acceptance checks +MISSING",
+                     r"git hooks +OFF +in this clone", r"PROJECT\.md: Set up: no command", r"parts between < and > are not filled in", r"NOT READY for work: \d+ missing"):
+            self.assertRegex(out, line)
+        self.assertEqual(self.init("doctor", "--strict", code=1), out)
+
+    def test_doctor_reports_missing_review_capability(self):
+        role = self.project / "docs/agents/roles/reviewer.md"
+        role.write_text(role.read_text(encoding="utf-8").replace("tiers: [standard, deep]", "tiers: [standard]"), encoding="utf-8")
+        self.init("configure")
+        self.init("update", "--prune")
+        self.assertRegex(self.init("doctor"), r"risk:high review +MISSING +write tiers: \[standard, deep\] in docs/agents/roles/reviewer\.md")
+
+    def test_review_that_a_person_has_to_start_is_said(self):
+        for args, line in ((("--harness", "copilot", "--budget", "mid"), r"risk:high review, copilot +MANUAL +choose Fusion Max in the model picker first\n"),
+                           (("--harness", "copilot", "--budget", "low"), r"MANUAL .*only the procedure is deeper"),
+                           (("--harness", "claude-code", "--budget", "high"), r"claude-code +OK +the model of an ordinary review: only the procedure is deeper"),
+                           (("--harness", "none"), r"risk:high review +MANUAL +no adapter")):
+            with self.subTest(args):
+                self.project = self.tmp / "-".join(args)
+                self.init("create", *args)
+                self.assertRegex(self.init("doctor"), line)
+
+    def test_text_of_an_older_base_is_said(self):
+        page = self.project / init.PROJECT
+        text = page.read_text(encoding="utf-8")
+        self.assertNotIn("reviewed-sha", self.init("doctor"))
+        page.write_text(text.replace("<reviewed-sha>", "HEAD").replace("gh issue view N && ", ""), encoding="utf-8")
+        out = self.init("doctor")
+        self.assertIn("HEAD is not a commit: write <reviewed-sha>", out)
+        self.assertIn("the comments alone, without the issue", out)
+        page.write_text("".join(line for line in text.splitlines(True) if "| Merge" not in line), encoding="utf-8")
+        self.assertIn('no row in "Commands" for: Merge exactly the reviewed commit', self.init("doctor"))
 
     def test_a_project_that_is_set_up_has_no_gap(self):
         text = self.read(init.PROJECT)
+        self.assertIn("| Set up | <…> |", text)
+        text = text.replace("| Set up | <…> |", "| Set up | `none` |")
         for a, b in (("<…>", "`git --version`"), ("<One paragraph: what it is, for whom, and what is out of scope.>", "A shop."),
                      ("<the lock file, the schema, …>", "`package.json`"), ("<Paths, limits, services that are not ours, what no agent may touch.>", "None.")):
             self.assertIn(a, text)
@@ -215,8 +250,11 @@ class Doctor(ProjectTest):
         (self.project / init.PROJECT).write_text(text, encoding="utf-8")
         (self.project / "tools/fast").write_text("#!/bin/sh\n")
         (self.project / "tools/fast").chmod(0o755)
+        self.assertIn("OFF", self.init("doctor", "--strict"))  # each clone turns the hooks on: the CI has none
         subprocess.run(["git", "-C", str(self.project), "config", "core.hooksPath", "tools/hooks"], check=True)
-        self.assertNotIn("not set up yet", self.init("doctor"))
+        out = self.init("doctor", "--strict")
+        for word in ("not set up yet", "MISSING", "OFF", "NOT READY"):
+            self.assertNotIn(word, out)
 
     def test_command_that_does_not_exist_is_said(self):
         text = self.read(init.PROJECT).replace("| Set up | <…> |", "| Set up | `CI=1 no-such-program install`, then `tools/none` |")

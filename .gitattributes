@@ -1,0 +1,2 @@
+# Unix line ends in every clone: sh runs no hook with Windows ones.
+* text=auto eol=lf

@@ -17,18 +17,17 @@ suite has no command, workers run every test [P18].
 |---|---|
 | Set up | <…> |
 | Fast checks before a push (format, lint, types: seconds) | `tools/fast` |
-| The acceptance checks (`tests/acceptance/`), apart from the full suite | <…> |
+| The acceptance checks (the open milestone's folder of `tests/acceptance/`) | <…> |
 | The tests of one change | <…> |
-| The full suite, before or at each merge (where it runs: a CI job, or this machine) | <…> |
+| The full suite, with the acceptance checks of the closed milestones, before or at each merge (a CI job, or this machine) | <…> |
 | Run the product locally | <…> |
-| Read an issue with its comments | `gh issue view N --comments` |
-| Read the diff of a pull request | `gh pr diff N` |
-| Merge exactly the reviewed commit | `gh pr merge N --squash --match-head-commit HEAD` |
+| Read an issue: labels and text, then comments | `gh issue view N && gh issue view N --comments` |
+| Read the diff of a pull request, after its head commit | `gh pr view N --json headRefOid && gh pr diff N` |
+| Merge exactly the reviewed commit | `gh pr merge N --squash --match-head-commit <reviewed-sha>` |
 
 ## Areas
 
-The parts of the code that two workers can change at the same time without conflict. A shared file has
-one owner at a time (`AGENTS.md` § 3).
+The parts of the code that two workers can change at the same time without conflict.
 
 | Area | Paths |
 |---|---|

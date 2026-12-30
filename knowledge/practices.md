@@ -102,16 +102,16 @@ evidence was last checked. The rules of `template/` cite these IDs.
 ## Review
 
 ### P11 An independent review with a fresh context
-- **Rule.** The reviewer is never the context that wrote the change: it is a new agent or a new session. It gets the issue and pull request numbers, not the author's reasoning. It reads the diff and runs things before it reads the description. The merge takes exactly the commit that was verified; a later commit needs a check of its diff.
+- **Rule.** The reviewer is never the context that wrote the change: it is a new agent or a new session. It gets the issue and pull request numbers, not the author's reasoning. It reads the diff and runs things before it reads the description. The merge takes exactly the commit that was verified, and whoever verified it, the coordinator too, writes it down; a later commit needs a check of its diff.
 - **Why.** An author's context carries its own blind spots, and a description can persuade. A commit made after the review was seen by its author only.
 - **Evidence.** P: [PRJ] (the reviewer reads the text of the pull request and the commit messages only after it formed its findings). S: [SELF-PREF] (models recognise their own outputs and rate them higher; measured on summaries, not on code).
 - **Kind.** invariant. **Support.** indirect. **Confidence.** medium.
 - **Holds** for every harness. At budget `low` it runs only where P12 says. A reviewer of another model family may avoid the bias for its own outputs; this is not measured on code. Checked 2026-12-30.
 
 ### P12 Review depth follows risk and budget
-- **Rule.** Risk sets the depth. A change of documents, a pure move or a low-risk change gets a read of the diff by the coordinator. A medium-risk change gets an independent review; at the lowest budget the coordinator reads the diff, and the pull request says that no independent review ran. A change of data, security, money or a stored format, or with an uncertain outcome, gets an independent review on a deeper model tier, at every budget.
-- **Why.** A review costs about a quarter of the tokens of a run [PRJ]. It pays where a defect is costly.
-- **Evidence.** P: [PRJ] (two tiers by risk in one project; a review of every pull request in another, at a high budget).
+- **Rule.** Risk sets the depth. A change of documents, a pure move or a low-risk change gets a read of the diff by the coordinator. A medium-risk change gets an independent review; at the lowest budget the coordinator reads the diff, and the pull request says that no independent review ran. A change of data, security, money or a stored format, or with an uncertain outcome, gets an independent deep review, at every budget. Deep is first a procedure: the callers and the dependencies, the assumptions, a stop halfway and a second run, the critical results produced again. A stronger model comes on top where the budget has one.
+- **Why.** A review costs about a quarter of the tokens of a run [PRJ]. It pays where a defect is costly. Some plans give one model for every tier, so a depth that is only a model is no depth there.
+- **Evidence.** P: [PRJ] (two tiers by risk in one project; a review of every pull request in another, at a high budget). J: the steps of the deep procedure.
 - **Kind.** default. **Support.** direct. **Confidence.** low.
 - **Holds** for every budget; the table sets the line. Checked 2026-12-30.
 
@@ -123,9 +123,9 @@ evidence was last checked. The rules of `template/` cite these IDs.
 - **Holds** for every review. Checked 2026-12-30.
 
 ### P14 One fix round, one escalation, then stop
-- **Rule.** The author fixes the findings in one round, resumed with its own context. A reviewer checks only the diff of the fixes. A new finding there stops the merge only when it is grave (wrong result, lost data, crash, broken security); the rest becomes a box. When a must-fix is still open, one more round runs on the strongest tier [P27]. When it is open after that, the work stops: the pull request becomes a draft and the design is looked at again (change it, split it, a spike, the owner). The criterion does not move [P32].
-- **Why.** Review rounds with no end cost more than the defects they find. A limit with no exit leaves the agent to choose between a merge with an open defect and an endless loop.
-- **Evidence.** P: [PRJ] (one round, then only grave findings). J: the exit after a second failure.
+- **Rule.** The author fixes the findings in one round, resumed with its own context. A reviewer checks only the diff of the fixes. A new finding there stops the merge only when it is grave (wrong result, lost data, crash, broken security); the rest becomes a box. When a must-fix is still open, one more round runs on the strongest tier [P27]: before another fix, it reproduces the failure, says which assumption was wrong, and takes a different approach when the first is disproved. When it is open after that, the work stops: the pull request becomes a draft and the design is looked at again (change it, split it, a spike, the owner). The criterion does not move [P32].
+- **Why.** Review rounds with no end cost more than the defects they find. A limit with no exit leaves the agent to choose between a merge with an open defect and an endless loop. A stronger model that starts from the same wrong premise can repeat the same fix.
+- **Evidence.** P: [PRJ] (one round, then only grave findings). J: the exit after a second failure, and the change of approach.
 - **Kind.** default. **Support.** direct. **Confidence.** low.
 - **Holds** for every budget. Checked 2026-12-30.
 
@@ -144,9 +144,9 @@ evidence was last checked. The rules of `template/` cite these IDs.
 - **Holds** for every harness. Checked 2026-12-30.
 
 ### P48 Acceptance checks that the agents cannot edit
-- **Rule.** Each exit criterion of a milestone that a command can check gets a script in `tests/acceptance/`. The coordinator writes it with the owner when the milestone is planned, in a pull request of its own; the owner approves the criteria by merging it. It fails until the work is done, so it is not part of the full suite; all of them pass at the close. The agents run the scripts and never edit them. A criterion that is wrong is corrected in another separate pull request that the owner merges, never in the one that has to meet it.
-- **Why.** An agent under pressure changes the check instead of the code, and a sentence in the rules does not stop it.
-- **Evidence.** P: [PRJ]. S: [IMPOSSIBLE] (hidden tests cut cheating to near zero but also cut normal success; tests that the agent can read but not edit are the middle ground); [TDD] (tests given with the task raised the share of problems solved; abstract read). P (vendor): [ANT-HARNESS] (agents may change only the field `passes` of the feature list: "It is unacceptable to remove or edit tests").
+- **Rule.** Each exit criterion of a milestone that a command can check gets a script in `tests/acceptance/`. The coordinator writes it with the owner when the milestone is planned, in a pull request of its own; the owner approves the criteria by merging it. It fails until the work is done, so it is not part of the full suite while its milestone is open. At the close all of them pass, and those of the milestone join the full suite for good. A worker runs the scripts and never edits them. The coordinator changes a wrong or outdated criterion in another separate pull request that the owner merges, never in the one that has to meet it.
+- **Why.** An agent under pressure changes the check instead of the code, and a sentence in the rules does not stop it. A check that runs only at a close finds a broken old feature a milestone late.
+- **Evidence.** P: [PRJ]. S: [IMPOSSIBLE] (hidden tests cut cheating to near zero but also cut normal success; tests that the agent can read but not edit are the middle ground); [TDD] (tests given with the task raised the share of problems solved; abstract read). P (vendor): [ANT-HARNESS] (agents may change only the field `passes` of the feature list: "It is unacceptable to remove or edit tests"). J: the scripts of a closed milestone join the full suite.
 - **Kind.** invariant. **Support.** direct. **Confidence.** high.
 - **Holds** where the harness can protect a path; elsewhere the review checks that `tests/acceptance/` did not change. Checked 2026-12-30.
 

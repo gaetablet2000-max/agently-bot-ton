@@ -29,7 +29,7 @@ becomes the agent `<role>-<tier>`, made from the same role file.
 |---|---|---|
 | `light` | Documents, moves, counts | `implementer-light` |
 | `standard` | Implementation, ordinary review, sweeps | `implementer`, `reviewer`, `sweeper` |
-| `deep` | The review of a `risk:high` change; a spike | `reviewer-deep`, `experimenter` |
+| `deep` | The review of a `risk:high` change, with the deep procedure of the role; a spike | `reviewer-deep`, `experimenter` |
 | `escalation` | One more fix round, only when a must-fix is still open after the first [P27] | `implementer-escalation` |
 
 **The coordinator** is the session that you open, so you choose its model (level J): the `deep`
@@ -45,9 +45,12 @@ are aliases that always point to the newest model of that family.
 **GitHub Copilot.** A value `Fusion …` is a level of Copilot Fusion in the model picker. An agent file
 cannot choose it, so there is one agent for each role, and the coordinator asks the owner to set the
 level of the tier before the work starts. The levels High and Max exist on the plans Max, Business and
-Enterprise only: at `low` every tier is `Fusion Standard`, so **a `risk:high` review is no deeper than
-an ordinary one**. To correct that, write the name of a stronger model as the `deep` value: the
-project then gets a `reviewer-deep` agent that names it.
+Enterprise only: at `low` every tier is `Fusion Standard`.
+
+**Where `deep` and `standard` are the same model** (Copilot at `low` and `high`, Claude Code at `high`),
+a `risk:high` review is deeper by its procedure alone, and `doctor` says so. In the same way an
+escalation on the same model changes only the approach. For a stronger model, write its name as the
+value of the tier: on Copilot the project then gets a `reviewer-deep` agent that names it.
 
 ## Quality
 

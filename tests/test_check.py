@@ -2,6 +2,7 @@
 import subprocess
 import sys
 
+import support
 from support import ProjectTest
 
 ROLES = "template/docs/agents/roles/"
@@ -46,3 +47,16 @@ class Mutations(ProjectTest):
                 path.write_text(good, encoding="utf-8")
                 self.assertEqual(p.returncode, 1, p.stdout)
                 self.assertIn(said, p.stdout)
+
+
+class Copy(ProjectTest):
+    def test_copy_excludes_temporary_directory(self):
+        small = self.tmp / "small"
+        for name in ("template", "adapters", "profiles", "knowledge", "tools", "tests", ".git"):
+            (small / name).mkdir(parents=True)
+            (small / name / "file.md").write_text("x", encoding="utf-8")
+        self.addCleanup(setattr, support, "BASE", support.BASE)
+        support.BASE, self.tmp = small, small / "tmp"
+        self.tmp.mkdir()
+        copied = {p.name for p in self.other_base().iterdir()}
+        self.assertEqual(copied, {"template", "adapters", "profiles", "knowledge", "tools", "tests"})

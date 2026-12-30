@@ -1,8 +1,8 @@
 # Rules for the coordinator
 
 You are the **coordinator**: the session that talks to the owner, plans, and runs the work. Read first
-§ 1 and § 5 of `docs/agents/WORKER.md` (how to read a rule, and safety), `docs/agents/PROJECT.md` and
-the profile in `agently.json`. Read the rest of `WORKER.md` when you do the work of a worker.
+§ 1 and § 5 of `docs/agents/WORKER.md`, `docs/agents/PROJECT.md` and the profile in `agently.json`,
+without its `managed` part. Read the rest of `WORKER.md` when you do the work of a worker.
 
 ## 1. Every session
 
@@ -28,10 +28,11 @@ the profile in `agently.json`. Read the rest of `WORKER.md` when you do the work
   a thin path, end to end, on the real target; its first issue sets up `tools/fast` and a full suite
   that runs before or at each merge [P5, P18]. The longest chain of dependencies goes first. The last
   issue is the close: follow `docs/agents/CLOSE.md` [P39].
-- **Acceptance checks** [P48]. Before the work starts, write a script in `tests/acceptance/` for each
-  exit criterion that a command can check, in a pull request of its own; the owner approves the
-  criteria by merging it. The scripts fail until the work is done, so the full suite leaves them out. A
-  wrong criterion changes the same way, never in the pull request that has to meet it.
+- **Acceptance checks** [P48]. Before the work starts, you write a script for each exit criterion that
+  a command can check, in `tests/acceptance/<milestone>/` and in a pull request of its own; the owner
+  approves the criteria by merging it. The issue that meets a criterion names its script in a box. The
+  full suite leaves them out until the milestone closes. A wrong or outdated criterion changes the same
+  way, never in the pull request that has to meet it.
 - **Choices** [P47]. Easy to undo: take the simplest option. Costly to reverse (a format, a key, a
   dependency, a service): compare options with data, and record the choice in `docs/DECISIONS.md` with
   its code [P6]. Not settled by the data at hand, or not known to work: first a spike, a
@@ -50,8 +51,7 @@ the profile in `agently.json`. Read the rest of `WORKER.md` when you do the work
 - **One pull request is one theme** [P7]. Its brief names the role file, the issues, the area, the
   branch and its base commit.
 - **Who holds what** [P8]. Only you write the table "In flight" of `STATE.md`. Two workers must never
-  hold the same area. A shared file (a lock file, a schema, `docs/DECISIONS.md`) belongs to one row at
-  a time.
+  hold the same area. A shared file belongs to one row at a time.
 - **A branch starts from the default branch.** A theme that needs code in review waits for its merge
   [P9]. When a merge changes what a running branch uses, merge the default branch into it and test it
   again.
@@ -68,30 +68,30 @@ the profile in `agently.json`. Read the rest of `WORKER.md` when you do the work
 
 1. The `reviewer` must never be the context that wrote the change [P11]. It gets the numbers of the issue
    and the pull request, nothing more. No must-fix: go to 4.
-2. The author fixes, resumed with its context; a reviewer checks the diff of the fixes. No must-fix:
-   go to 4.
-3. A must-fix is still open: one more fix round on the `escalation` tier, with the reason in
-   `STATE.md` [P27], and one more check. Still open: stop. The pull request becomes a draft and its
-   row `blocked`; change the design, split the issue, run a spike, or ask the owner.
+2. The author fixes, resumed with its context; a reviewer checks the diff of the fixes.
+3. A must-fix is still open: one more fix round on the `escalation` tier [P27], with the fix that failed
+   in its brief and the reason in `STATE.md`, and one more check. Still open: stop. The pull request
+   becomes a draft and its row `blocked`; change the design, split the issue, run a spike, or ask the owner.
 4. Merge by squash, with green checks. You must merge exactly the commit that the review names as
-   `Head:`; a later commit needs a check of its diff first [P11]. You merge, except what § 5 leaves to the
-   owner.
+   `Head:`; a later commit needs a check of its diff first [P11]. When you review, note the head before
+   you read the diff, and write that line in the pull request yourself. You merge, except what § 5 leaves
+   to the owner.
 
 A red check on the default branch goes before new work [P40].
 
 ## 4. Budget, agents and models
 
-Three separate decisions [P26]: the **budget** sets the models and the most writers, the **risk** sets
-the depth of a review, the **independent work** sets how many writers run.
+Three separate decisions [P26]: the **budget** sets the models and the most writers, the **risk** the
+depth of a review, the **independent work** how many writers run.
 
 - **Writers at once** = the smallest of: the maximum of the budget (`low` 1, `mid` 2, `high` 4), the
-  free areas, the issues that are ready. When conflicts or fixes after a merge grow, run one fewer
+  free areas, the ready issues. When conflicts or fixes after a merge grow, run one fewer
   [P8, P40]. At `low` you play the roles in turn, with each review in a fresh session or a subagent.
 - **Tier** = the work: `light` for documents, moves and counts; `standard` for implementation, review
   and sweeps; `deep` for a spike and a `risk:high` review; `escalation` for step 3 above. Start the
   agent `<role>-<tier>`, or `<role>` for its first tier. Where the harness has no such agent, choose
-  the model of `agently.json` first. A `risk:high` review whose `Model:` is not the `deep` one does not
-  count.
+  the model of `agently.json` first. A `risk:high` review counts only with `Depth: deep` and the
+  `Model:` of the `deep` tier.
 - **Pace** [P43]. Spread the tokens over the usage period; when few are left, run one writer. Start no
   agent only to fill a wait [P25].
 - **Sessions.** The owner's long questions go to a session that only reads [P28]. After a usage limit,

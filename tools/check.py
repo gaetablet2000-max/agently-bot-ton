@@ -24,7 +24,7 @@ import init  # noqa: E402
 BASE = init.BASE
 TEMPLATE = init.TEMPLATE
 CAPS = {"AGENTS.md": 1300, "docs/agents/WORKER.md": 640, init.PROJECT: 300, "docs/agents/CLOSE.md": 300}
-ROLE_CAP = 400
+ROLE_CAP = 430
 CITE = re.compile(r"\[(P\d+(?:\s*[–-]\s*P\d+)?(?:,\s*P\d+(?:\s*[–-]\s*P\d+)?)*)\]")
 KINDS = ("invariant", "default", "heuristic")
 MADE_BY_PROJECT = {"tools/fast", "tests/acceptance/"}

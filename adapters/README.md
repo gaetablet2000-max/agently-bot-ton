@@ -11,8 +11,8 @@ project's agently.json (models)   ─┘
 
 **One source for each role: the project's own `docs/agents/roles/`.** The agents are made from it and
 say so in their first lines. To change a role, change that file and run `tools/init.py configure`. An
-agent that was edited by hand is kept, and `configure`, `update` and `doctor` report it. A role file
-that the project adds becomes an agent too.
+agent that was edited by hand is never overwritten in silence: `doctor` reports it, and `configure` and
+`update` write nothing until you decide. A role file that the project adds becomes an agent too.
 
 ## What is neutral, and what is not
 

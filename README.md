@@ -32,17 +32,19 @@ first session fills `docs/agents/PROJECT.md` with you.
 | Command of `tools/init.py` | What it does |
 |---|---|
 | `create TARGET` | Makes a project. Stops when it is already one |
-| `update TARGET` | Takes the newer rules of the base |
+| `update TARGET` | Takes the newer rules of the base, and brings a project of an older base to the form of this one |
 | `configure TARGET --budget high` | Changes the profile. With no option: makes the agents again after you changed a role or a model |
 | `labels TARGET` | Creates the labels on GitHub, with `gh`. Keeps those that exist |
-| `doctor TARGET` | Says what is incoherent, and which checks are not set up yet |
+| `doctor TARGET` | Says what is incoherent (exit 1), and what the project cannot do yet: the `risk:high` review, the checks, the hooks. `--strict` exits with 1 for what is missing too, but not for the hooks: each clone turns them on |
 
 - `--dry-run` shows the whole plan, `agently.json` too. The files are written all together or not at all.
 - An update keeps what the project changed, its models too, and never touches `docs/STATE.md`,
-  `docs/DECISIONS.md` and `docs/agents/PROJECT.md`, not even when you deleted them.
-- When the project and the base both changed a file, you decide: `--take PATH` or `--keep PATH`. The
-  command exits with 1 until you do.
-- A file that the base no longer has is listed; `update --prune` removes it, unless the project changed it.
+  `docs/DECISIONS.md` and `docs/agents/PROJECT.md`, not even when you deleted them. `doctor` says when
+  one of them still has the form of an older base.
+- When the project and the base both changed a file, you decide: `--take PATH` or `--keep PATH`. Until
+  every path has a decision, the command writes nothing and exits with 1.
+- A file that the base no longer has is listed; `update --prune` removes it, unless the project changed
+  it. A role that goes takes its agents along.
 - To change a role, edit `docs/agents/roles/` in the project, then run `configure`. The files in
   `.claude/agents/` and `.github/agents/` are made from it.
 
@@ -58,7 +60,7 @@ first session fills `docs/agents/PROJECT.md` with you.
 | `docs/STATE.md`, `docs/DECISIONS.md` | Where the work is and who holds what; the decisions that are costly to reverse |
 | `.github/` | Issue and pull request templates, labels |
 | `tools/hooks/` | `commit-msg` removes the credit lines of AI tools, never a person; `pre-push` runs the project's `tools/fast`, or says that nothing ran |
-| `agently.json` | The profile, the models of each tier, the version of the base, the hash of each managed file |
+| `agently.json` | The profile, the models of each tier, the version of the base and of this file's form, the hash of each managed file |
 | Harness files | `CLAUDE.md`, `.claude/`, `.github/agents/` (the agents are made from the roles) |
 
 ## This repository

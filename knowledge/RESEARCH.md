@@ -34,13 +34,18 @@ No number here was measured on this base. A field trial gives them, and comes be
 
 - **Projects**: a small utility; an application with an interface and a backend; an existing project
   with tests, dependencies and old problems.
-- **Compare** comparable issues done in three ways: the harness with no base, the base at `low`, the
-  base at `mid`. Alternate the ways. Write the sample before the start.
+- **Compare** three ways to do the same task: one agent with a few lines of instructions, the base at
+  `low`, the base at `mid`. Each way starts from the same commit, with the same requirements and the same
+  acceptance checks. The first against the second, on the same model, says what the rules give; the
+  second against the third says what more agents and stronger models give. Alternate the ways. Write
+  the sample before the start.
+- **Tasks**: a feature; a bug; a refactoring; a change of a stored format; a new dependency; two
+  independent features; two features that share a file; work taken up again after a stop.
 - **Measure**, from the record of the harness and the tracker:
 
 | Measure | What it says |
 |---|---|
-| Tokens for each accepted issue | Efficiency |
+| **Cost for each accepted task**: the tokens of every run (failed attempts, fixes, reviews, discarded work) divided by the tasks that the owner accepted | The main measure: efficiency |
 | Time from the start to the merge | Real speed |
 | Defects found after the merge | Quality |
 | Fix rounds for each pull request | What a review gives |
