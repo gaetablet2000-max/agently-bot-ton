@@ -13,7 +13,8 @@ Read this first. It says where the project is now. It is no journal: what was me
 
 ## Next
 
-- Write the specification with the owner, then the first milestone and its spikes (`planner`).
+- Plan with the owner, as `AGENTS.md` § 2 says: the specification, the design system when the
+  product has a user interface, then the first milestone with its acceptance checks and spikes.
 
 ## Needs the owner
 

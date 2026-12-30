@@ -5,7 +5,8 @@
    and every practice is cited by the template, the profiles or the adapters.
 2. Every source ID that a practice cites exists in knowledge/sources.md, and every source is cited.
 3. The files that an agent reads at each start stay under their word caps.
-4. Each role file has a valid front matter, with no ": " in its description (it breaks YAML).
+4. Each role file has a valid front matter, with no ": " in its description (it breaks YAML), and
+   each role that the template names in backticks (`reviewer`) exists.
 5. tools/init.py makes a project for each harness, and --update keeps a file that the project changed.
 Exit 1 on a failure.
 """
@@ -63,6 +64,10 @@ def check_caps():
             failures.append("%s: the description has ': '" % p.relative_to(BASE))
         if len(p.read_text(encoding="utf-8").split()) > ROLE_CAP:
             failures.append("%s is over its cap of %d words" % (p.relative_to(BASE), ROLE_CAP))
+    roles = {p.stem for p in (BASE / "template/docs/agents/roles").glob("*.md")}
+    for p in sorted((BASE / "template").rglob("*.md")):
+        for name in sorted(set(re.findall(r"`([a-z]+er)`", p.read_text(encoding="utf-8"))) - roles - {"later", "tier"}):
+            failures.append("%s names a role `%s`, which does not exist" % (p.relative_to(BASE), name))
 
 
 def check_init():
