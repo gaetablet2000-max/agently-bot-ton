@@ -7,7 +7,8 @@ harness can run it. Run it once a month, and when a new model, harness or major 
 
 1. **Read** `practices.md` and `sources.md`. Note the practices with level P or J, and those whose
    date of check is older than 3 months.
-2. **Search** for evidence since the last sweep (the newest date in `sources.md`):
+2. **Search** for evidence since the last sweep (its date is at the head of the studies in
+   `sources.md`):
    - papers and preprints on coding agents, multi-agent software development, code review by
      models, context and token efficiency, prompt injection in agents;
    - benchmarks with a stated method (for example SWE-bench and its successors, Terminal-Bench);

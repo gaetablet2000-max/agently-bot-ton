@@ -10,7 +10,7 @@ Each practice says how strong its evidence is.
 
 | Level | Meaning |
 |---|---|
-| **M** | Measured in a real project: numbers, with the source that holds them. |
+| **M** | Measured in a real project: numbers, as the source reports them. |
 | **S** | A study: a paper or a benchmark with a stated method. |
 | **P** | Practice: what experienced teams do and wrote down, with no controlled measurement. |
 | **J** | Judgement: a choice of the owner or of this base, with no outside evidence. |

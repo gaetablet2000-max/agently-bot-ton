@@ -15,8 +15,8 @@ decisions that they cite in `docs/DECISIONS.md`.
 - Fix in this pull request every bug that you find in the code you touch. Propose as a `BOX` line
   only what needs another area, a preview or a decision.
 - Make it work end to end, then make it right. Use the quality mode of `agently.json`.
-- Open the pull request as a draft at the first push; mark it ready when every box that you can
-  meet is met.
+- Open the pull request when you push: ready when every box that you can meet is met, else a
+  draft that says what is missing.
 
 **A fix round** (you get a pull request number and the review): fix each must-fix and each
 should-fix in your area, each with the failing input of the review as a test. Add nothing beyond

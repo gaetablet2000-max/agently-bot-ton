@@ -163,11 +163,13 @@ def main():
             p = subprocess.run(cmd, cwd=target, capture_output=True, text=True)
             print("label %s: %s" % (label["name"], "ok" if p.returncode == 0 else p.stderr.strip()))
     if not a.update:
-        print("\nNext:\n  1. Fill docs/agents/PROJECT.md (product, commands, areas).\n"
-              "  2. git config core.hooksPath tools/hooks   (removes AI credit lines; runs tools/fast before a push)\n"
-              "  3. Labels: run again with --labels, or create those of .github/labels.json.")
+        print("\nNext:\n  1. git config core.hooksPath tools/hooks   (removes AI credit lines; runs tools/fast before a push)\n"
+              "  2. Labels: run again with --labels, or create those of .github/labels.json.\n"
+              "  3. Commit and push this first version yourself: the agents never push to main.\n"
+              "  4. Open the agent in the project and say: \"Read AGENTS.md and start\". The first session\n"
+              "     fills docs/agents/PROJECT.md with you.")
         if "copilot" in profile["harness"]:
-            print("  4. Copilot: choose %s in the model picker." % profile["models"]["copilot"].get("picker", "a model"))
+            print("  5. Copilot: choose %s in the model picker." % profile["models"]["copilot"].get("picker", "a model"))
 
 
 if __name__ == "__main__":

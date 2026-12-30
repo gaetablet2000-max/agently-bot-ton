@@ -20,8 +20,9 @@ python3 agently-bot-ton/tools/init.py path/to/project \
   --harness claude-code,copilot --budget low --quality build-then-harden --owner-language Italian
 ```
 
-Then fill `docs/agents/PROJECT.md` in the project (product, commands, areas) and tell the agent:
-"Read AGENTS.md and start". To take a newer version of the rules later:
+Then, in the project: `git config core.hooksPath tools/hooks`; commit and push this first version
+yourself (the agents never push to `main`); open the agent and say "Read AGENTS.md and start". The
+first session fills `docs/agents/PROJECT.md` with you. To take a newer version of the rules later:
 
 ```sh
 python3 agently-bot-ton/tools/init.py path/to/project --update

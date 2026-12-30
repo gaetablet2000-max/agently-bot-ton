@@ -31,6 +31,10 @@ each budget; `tools/init.py` writes the result into the generated role files and
 | `light` | Documents, moves, counts |
 | `escalation` | Only after the standard model failed twice on the same point [P27] |
 
+**The coordinator** is the session that you open, so you choose its model (level J): the `deep`
+model to plan a specification or a milestone; at budget `low`, the `standard` one for the rest of
+the work.
+
 **Claude Code.** A value is `model/effort`. The names `opus`, `sonnet` and `fable` are aliases that
 always point to the newest model of that family.
 

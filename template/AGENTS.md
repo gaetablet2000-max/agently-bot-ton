@@ -39,8 +39,8 @@ facts of this project; it may add to these rules, never weaken a guard rail.
   one `type:` and one `risk:`, then those of `.github/labels.json` that apply.
 - **A milestone** says what a person can do when it ends: "Finished when …". The first one is a
   thin path that runs end to end on the real target; each one ends in something that installs and
-  runs [P5]. Each exit criterion that a command can check gets a script in `tests/acceptance/`,
-  written now. Agents run these scripts and never edit them [P48].
+  runs [P5]. Each exit criterion that a command can check gets a script in `tests/acceptance/`:
+  the coordinator writes it now, with the owner; after that, agents run it and never edit it [P48].
 - **Prove each choice** [P47]: compare the options (at least the simplest one and the one that
   production systems use), choose with data, say why the others are worse. A choice that is not
   known to work is first a spike: an issue `type:experiment` for the `experimenter` [P4]. A choice
@@ -93,9 +93,10 @@ The roles are the same at every budget; the budget sets how they run [P26].
 | Agents that write at once | 1 | 2 | up to 4 |
 | Who plays the roles | This session, in turn; the review in a fresh session or a subagent | Subagents | Subagents; the next theme starts while one is in review [P9] |
 
-- **Tiers.** Each role names a tier (`deep`, `standard`, `light`); `agently.json` maps it to a
-  model. The `escalation` model only after a failure: the same must-fix came back, or a box was
-  missed twice. Write why in `STATE.md` [P27].
+- **Tiers.** Each role names a tier; `agently.json` maps it to a model. Where the harness allows,
+  use `deep` for a `risk:high` review and `light` for documents and moves. The `escalation` model
+  only after a failure: the same must-fix came back, or a box was missed twice. Write why in
+  `STATE.md` [P27].
 - **No agent only to fill a wait** [P25]. Credits are scarcer than time.
 - **Pace** [P43]: parallelize only work off the critical path, and spread the work over the days
   of the usage period.

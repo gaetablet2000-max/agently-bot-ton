@@ -2,6 +2,8 @@ Closes #
 
 ## What changes
 
+<!-- What a user or a developer finds changed. For a choice between options: the options that
+     were compared and the data that chose one. -->
 
 ## Boxes
 
